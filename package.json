@@ -1,5 +1,5 @@
 {
-  "name": "67",
+  "name": "69",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev:signal": "wrangler dev --config signal-worker/wrangler.toml",
     "deploy:signal": "wrangler deploy --config signal-worker/wrangler.toml",
-    "deploy:pages": "wrangler pages deploy dist --project-name 67"
+    "deploy:pages": "wrangler pages deploy dist --project-name 69"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250207.0",

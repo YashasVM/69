@@ -1,4 +1,4 @@
-name = "67-signal"
+name = "69-signal"
 main = "src/index.ts"
 compatibility_date = "2025-12-01"
 

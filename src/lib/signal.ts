@@ -1,8 +1,9 @@
 export type SignalEvent =
   | { t: 'hello'; v: number; role: 'a' | 'b'; peers: number }
+  | { t: 'waiting' }
   | { t: 'peer-joined' }
   | { t: 'peer-left' }
-  | { t: 'full' }
+  | { t: 'disconnected' }
   | { t: 'relay'; payload: unknown };
 
 export type SignalRelay =
@@ -19,18 +20,19 @@ function toWsBase(base: string): string {
   return b;
 }
 
-export function getSignalWsUrl(code: string): string {
+export function getSignalWsUrl(): string {
   const raw = (import.meta as any).env?.VITE_SIGNAL_BASE as string | undefined;
   const base = raw ? toWsBase(raw) : '';
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const fallbackBase = `${proto}//${location.host}`;
 
-  return `${base || fallbackBase}/ws/${encodeURIComponent(code)}`;
+  return `${base || fallbackBase}/ws`;
 }
 
 export class SignalClient {
   private ws?: WebSocket;
+  private closing = false;
 
   onEvent?: (evt: SignalEvent) => void;
 
@@ -41,6 +43,8 @@ export class SignalClient {
       return;
     }
 
+    this.closing = false;
+
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(this.url);
       this.ws = ws;
@@ -50,21 +54,19 @@ export class SignalClient {
       const onMsg = (e: MessageEvent) => {
         try {
           const evt = JSON.parse(String(e.data)) as SignalEvent;
-          if (evt?.t === 'full') {
-            this.onEvent?.(evt);
-            ws.close(1008, 'room full');
-          } else {
-            this.onEvent?.(evt);
-          }
+          this.onEvent?.(evt);
         } catch {
           // ignore
         }
       };
 
-      ws.addEventListener('open', onOpen);
-      ws.addEventListener('error', onErr);
+      ws.addEventListener('open', onOpen, { once: true });
+      ws.addEventListener('error', onErr, { once: true });
       ws.addEventListener('message', onMsg);
-      ws.addEventListener('close', () => this.onEvent?.({ t: 'peer-left' }));
+      ws.addEventListener('close', () => {
+        this.ws = undefined;
+        if (!this.closing) this.onEvent?.({ t: 'disconnected' });
+      });
     });
   }
 
@@ -73,7 +75,12 @@ export class SignalClient {
     this.ws.send(JSON.stringify(payload));
   }
 
+  sendSkip() {
+    this.send({ t: 'skip' });
+  }
+
   close() {
+    this.closing = true;
     try {
       this.ws?.close(1000, 'bye');
     } catch {

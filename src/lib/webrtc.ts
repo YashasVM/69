@@ -51,7 +51,7 @@ export class RtcSession {
     this.pc.addEventListener('connectionstatechange', () => {
       const s = this.pc.connectionState;
       if (s === 'connected') this.ev.onStatus?.('Connected');
-      else if (s === 'connecting') this.ev.onStatus?.('Connecting…');
+      else if (s === 'connecting') this.ev.onStatus?.('Connecting...');
       else if (s === 'disconnected') this.ev.onStatus?.('Disconnected');
       else if (s === 'failed') this.ev.onError?.('Connection failed');
     });
@@ -90,7 +90,7 @@ export class RtcSession {
 
   async handle(msg: SignalRelay) {
     if (msg.t === 'offer') {
-      this.ev.onStatus?.('Incoming offer…');
+      this.ev.onStatus?.('Incoming offer...');
       await this.pc.setRemoteDescription(msg.sdp);
       const answer = await this.pc.createAnswer();
       await this.pc.setLocalDescription(answer);
@@ -107,14 +107,14 @@ export class RtcSession {
       try {
         await this.pc.addIceCandidate(msg.candidate);
       } catch {
-        // This can fail if descriptions aren't set yet; safe to ignore.
+        // This can fail if descriptions are not set yet; safe to ignore.
       }
       return;
     }
   }
 
   private async makeOffer() {
-    this.ev.onStatus?.('Creating offer…');
+    this.ev.onStatus?.('Creating offer...');
     const offer = await this.pc.createOffer({
       offerToReceiveAudio: true,
       offerToReceiveVideo: true

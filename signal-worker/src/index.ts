@@ -17,13 +17,9 @@ export default {
       });
     }
 
-    // WebSocket endpoint: /ws/<ROOM_CODE>
-    if (url.pathname.startsWith('/ws/')) {
-      const code = decodeURIComponent(url.pathname.slice('/ws/'.length)).trim();
-      if (!code || code.length < 6) {
-        return new Response('Room code must be 6+ characters', { status: 400 });
-      }
-      const id = env.ROOM.idFromName(code.toUpperCase());
+    // Random matchmaking WebSocket endpoint.
+    if (url.pathname === '/ws' || url.pathname === '/ws/random') {
+      const id = env.ROOM.idFromName('RANDOM_POOL');
       const stub = env.ROOM.get(id);
       return stub.fetch(req);
     }

@@ -1,7 +1,6 @@
 import { el } from './dom';
 
 export function renderCall(opts: {
-  code: string;
   status?: string;
   error?: string;
   localStream?: MediaStream;
@@ -10,16 +9,15 @@ export function renderCall(opts: {
   camOn: boolean;
   onToggleMic: () => void;
   onToggleCam: () => void;
+  onSkip: () => void;
   onLeave: () => void;
-  onCopyCode: () => void;
 }) {
   const top = el(
     'div',
     { class: 'callTop' },
     el('div', { class: 'roomPill' },
-      el('div', { class: 'roomLabel', text: 'ROOM' }),
-      el('div', { class: 'roomCode', text: opts.code }),
-      el('button', { class: 'pillBtn', type: 'button', text: 'Copy', onclick: () => opts.onCopyCode() })
+      el('div', { class: 'roomLabel', text: 'APP' }),
+      el('div', { class: 'roomCode', text: '69 RANDOM' })
     ),
     el('div', { class: 'callHint', text: opts.status || 'Ready.' })
   );
@@ -60,6 +58,12 @@ export function renderCall(opts: {
       type: 'button',
       text: opts.camOn ? 'Cam' : 'Cam off',
       onclick: () => opts.onToggleCam()
+    }),
+    el('button', {
+      class: 'ctl',
+      type: 'button',
+      text: 'Skip',
+      onclick: () => opts.onSkip()
     }),
     el('button', {
       class: 'ctl ctl--danger',

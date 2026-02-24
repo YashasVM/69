@@ -1,19 +1,11 @@
 import { el } from './dom';
 
-type Mode = 'create' | 'join';
-
 type LandingState = {
-  mode: Mode;
-  code: string;
   status?: string;
   error?: string;
 };
 
 type LandingHandlers = {
-  onMode: (mode: Mode) => void;
-  onRegenerate: () => void;
-  onCopyCode: () => void;
-  onCodeInput: (code: string) => void;
   onPrimary: () => void;
 };
 
@@ -23,75 +15,14 @@ export function renderLanding(opts: { state: LandingState } & LandingHandlers) {
   const brand = el(
     'div',
     { class: 'brand' },
-    el('div', { class: 'logo', text: '67.' }),
-    el('div', { class: 'tag', text: 'P2P video calls. No login. No storage.' })
-  );
-
-  const createActive = state.mode === 'create';
-
-  const tabs = el(
-    'div',
-    { class: 'tabs' },
-    el('button', {
-      class: `tab ${createActive ? 'tab--active' : ''}`,
-      type: 'button',
-      text: 'Create',
-      onclick: () => opts.onMode('create')
-    }),
-    el('button', {
-      class: `tab ${!createActive ? 'tab--active' : ''}`,
-      type: 'button',
-      text: 'Join',
-      onclick: () => opts.onMode('join')
-    })
-  );
-
-  const codeRow = el(
-    'div',
-    { class: 'codeRow' },
-    el('label', { class: 'label', text: createActive ? 'Room code' : 'Enter code' }),
-    el(
-      'div',
-      { class: 'codeControls' },
-      el('input', {
-        class: 'codeInput',
-        inputmode: 'text',
-        autocomplete: 'off',
-        spellcheck: 'false',
-        value: state.code,
-        placeholder: 'ABC123',
-        readonly: createActive,
-        oninput: (e: Event) => opts.onCodeInput((e.target as HTMLInputElement).value)
-        ,
-        onkeydown: (e: KeyboardEvent) => {
-          if (e.key === 'Enter') opts.onPrimary();
-        }
-      }),
-      createActive
-        ? el(
-            'div',
-            { class: 'btnGroup' },
-            el('button', {
-              class: 'btn btn--ghost',
-              type: 'button',
-              text: 'Copy',
-              onclick: () => opts.onCopyCode()
-            }),
-            el('button', {
-              class: 'btn btn--ghost',
-              type: 'button',
-              text: 'New',
-              onclick: () => opts.onRegenerate()
-            })
-          )
-        : null
-    )
+    el('div', { class: 'logo', text: '69.' }),
+    el('div', { class: 'tag', text: 'Random P2P video chat. No login. No storage.' })
   );
 
   const primary = el('button', {
     class: 'btn btn--primary',
     type: 'button',
-    text: createActive ? 'Start call' : 'Connect',
+    text: 'Start random chat',
     onclick: () => opts.onPrimary()
   });
 
@@ -99,7 +30,7 @@ export function renderLanding(opts: { state: LandingState } & LandingHandlers) {
     'div',
     { class: 'note' },
     el('div', { class: 'noteCaps', text: 'TIP' }),
-    el('div', { class: 'noteText', text: createActive ? 'Share the code. The other person joins with it.' : 'Ask the other person for their code.' })
+    el('div', { class: 'noteText', text: 'Use Skip anytime to jump to a new random person.' })
   );
 
   const status = state.status
@@ -111,9 +42,7 @@ export function renderLanding(opts: { state: LandingState } & LandingHandlers) {
     : null;
 
   const card = el('div', { class: 'card', 'data-view': 'landing' },
-    tabs,
     el('div', { class: 'slot' },
-      codeRow,
       el('div', { class: 'actions' }, primary),
       note,
       status,

@@ -1,26 +1,19 @@
 import { el } from './dom';
 import { renderLanding } from './landing';
-import { generateCode, normalizeCode } from '../lib/codes';
 import { getSignalWsUrl, SignalClient, type SignalEvent } from '../lib/signal';
 import type { SignalRelay } from '../lib/signal';
 import { getLocalStream, setEnabled, stopStream, type MediaQuality } from '../lib/media';
 import { RtcSession, type RtcRole } from '../lib/webrtc';
 import { renderCall } from './call';
 
-type Mode = 'create' | 'join';
-
 type AppState = {
-  mode: Mode;
-  code: string;
-  view?: 'landing' | 'call';
+  view: 'landing' | 'call';
   status?: string;
   error?: string;
 };
 
 class App {
   private state: AppState = {
-    mode: 'create',
-    code: generateCode(6),
     view: 'landing'
   };
 
@@ -35,18 +28,10 @@ class App {
   private quality: MediaQuality = 'auto';
 
   constructor(private root: HTMLElement) {
-    const fromHash = normalizeCode(location.hash.replace(/^#/, ''));
-    if (fromHash.length >= 6) {
-      this.state.mode = 'join';
-      this.state.code = fromHash;
-    }
-
-    // Handle orientation changes to re-render video layout
     window.addEventListener('orientationchange', () => {
       setTimeout(() => this.render(), 100);
     });
 
-    // Also listen to resize events for dynamic layout updates
     let resizeTimeout: number;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimeout);
@@ -60,7 +45,6 @@ class App {
     const view =
       this.state.view === 'call'
         ? renderCall({
-            code: this.state.code,
             status: this.state.status,
             error: this.state.error,
             localStream: this.local,
@@ -69,26 +53,11 @@ class App {
             camOn: this.camOn,
             onToggleMic: () => this.toggle('audio'),
             onToggleCam: () => this.toggle('video'),
-            onLeave: () => this.leave(),
-            onCopyCode: () => void this.copyCode()
+            onSkip: () => this.skip(),
+            onLeave: () => this.leave()
           })
         : renderLanding({
             state: this.state,
-            onMode: (mode) => {
-              this.state.mode = mode;
-              this.state.error = undefined;
-              this.state.status = undefined;
-              if (mode === 'create' && this.state.code.length < 6) this.state.code = generateCode(6);
-              this.render();
-            },
-            onRegenerate: () => {
-              this.state.code = generateCode(6);
-              this.render();
-            },
-            onCopyCode: () => void this.copyCode(),
-            onCodeInput: (code) => {
-              this.state.code = normalizeCode(code);
-            },
             onPrimary: () => {
               void this.start();
             }
@@ -98,74 +67,80 @@ class App {
   }
 
   private async start() {
-    const code = normalizeCode(this.state.code);
-    if (code.length < 6) {
-      this.state.error = 'Code must be 6+ characters.';
-      this.render();
-      return;
-    }
-
-    this.state.code = code;
-    try {
-      location.hash = code;
-    } catch {
-      // ignore
-    }
     this.state.error = undefined;
-    this.state.status = 'Connecting…';
+    this.state.status = 'Preparing camera and microphone...';
     this.state.view = 'call';
     this.render();
 
-    // Acquire local media up front so the user sees themselves immediately.
-    try {
-      this.local = await getLocalStream({ quality: this.quality, audio: true, video: true });
-      this.micOn = true;
-      this.camOn = true;
-    } catch (e) {
-      this.state.error = e instanceof Error ? e.message : 'Camera/mic permission denied';
-      this.state.status = undefined;
-      this.render();
-      return;
+    if (!this.local) {
+      try {
+        this.local = await getLocalStream({ quality: this.quality, audio: true, video: true });
+        this.micOn = true;
+        this.camOn = true;
+      } catch (e) {
+        this.state.error = e instanceof Error ? e.message : 'Camera/mic permission denied';
+        this.state.status = undefined;
+        this.state.view = 'landing';
+        this.render();
+        return;
+      }
     }
 
+    this.connectSignal();
+  }
+
+  private connectSignal() {
     this.signal?.close();
-    const url = getSignalWsUrl(code);
-    const signal = new SignalClient(url);
+    const signal = new SignalClient(getSignalWsUrl());
     this.signal = signal;
 
     signal.onEvent = (evt: SignalEvent) => {
       if (evt.t === 'hello') {
         this.role = evt.role;
-        this.state.status = evt.peers >= 2 ? 'Peer connected. Negotiating…' : 'Waiting for peer…';
-        this.ensureRtc();
-        this.rtc?.setPeerPresent(evt.peers >= 2);
-        void this.rtc?.maybeStart();
+        if (evt.peers >= 2) {
+          this.state.status = 'Matched. Negotiating...';
+          this.ensureRtc();
+          this.rtc?.setPeerPresent(true);
+          void this.rtc?.maybeStart();
+        } else {
+          this.resetPeerSession();
+          this.state.status = 'Finding someone...';
+        }
         this.render();
         return;
       }
-      if (evt.t === 'full') {
-        this.state.error = 'Room is full (max 2 people).';
-        this.state.status = undefined;
-        // Bounce back to landing and release devices.
-        this.leave();
+
+      if (evt.t === 'waiting') {
+        this.resetPeerSession();
+        this.state.status = 'Finding someone...';
+        this.render();
         return;
       }
+
       if (evt.t === 'peer-joined') {
-        this.state.status = 'Peer connected. Negotiating…';
+        this.state.status = 'Matched. Negotiating...';
         this.ensureRtc();
         this.rtc?.setPeerPresent(true);
         void this.rtc?.maybeStart();
         this.render();
+        return;
       }
+
       if (evt.t === 'peer-left') {
-        this.state.status = 'Waiting for peer…';
-        // Reset RTC so a reconnect renegotiates cleanly.
-        this.rtc?.close();
-        this.rtc = undefined;
-        stopStream(this.remote);
-        this.remote = undefined;
+        this.state.status = 'Stranger left. Finding next...';
+        this.resetPeerSession();
         this.render();
+        return;
       }
+
+      if (evt.t === 'disconnected') {
+        this.state.status = undefined;
+        this.state.error = 'Disconnected from signaling server.';
+        this.resetPeerSession();
+        this.render();
+        return;
+      }
+
       if (evt.t === 'relay') {
         const payload = evt.payload as SignalRelay;
         if (payload && typeof payload === 'object' && 't' in payload) {
@@ -175,12 +150,13 @@ class App {
       }
     };
 
+    void this.openSignal(signal);
+  }
+
+  private async openSignal(signal: SignalClient) {
     try {
       await signal.connect();
-      this.state.status =
-        this.state.mode === 'create'
-          ? `Room ${code} ready. Waiting for peer…`
-          : `Joined room ${code}. Waiting for peer…`;
+      this.state.status = 'Finding someone...';
       this.render();
     } catch (e) {
       this.state.error = e instanceof Error ? e.message : 'Failed to connect';
@@ -213,6 +189,14 @@ class App {
     this.rtc = rtc;
   }
 
+  private resetPeerSession() {
+    this.rtc?.close();
+    this.rtc = undefined;
+    stopStream(this.remote);
+    this.remote = undefined;
+    this.role = undefined;
+  }
+
   private toggle(kind: 'audio' | 'video') {
     if (!this.local) return;
     if (kind === 'audio') this.micOn = !this.micOn;
@@ -221,47 +205,28 @@ class App {
     this.render();
   }
 
+  private skip() {
+    if (!this.signal) return;
+    this.state.error = undefined;
+    this.state.status = 'Skipping...';
+    this.resetPeerSession();
+    this.signal.sendSkip();
+    this.render();
+  }
+
   private leave() {
     if (this.signal) this.signal.onEvent = undefined;
     this.signal?.close();
     this.signal = undefined;
-    this.rtc?.close();
-    this.rtc = undefined;
+    this.resetPeerSession();
     stopStream(this.local);
-    stopStream(this.remote);
     this.local = undefined;
-    this.remote = undefined;
-    this.role = undefined;
+    this.micOn = true;
+    this.camOn = true;
     this.state.status = undefined;
     this.state.error = undefined;
     this.state.view = 'landing';
     this.render();
-  }
-
-  private async copyCode() {
-    const code = this.state.code;
-    try {
-      await navigator.clipboard.writeText(code);
-      this.state.status = 'Copied code';
-      this.render();
-      setTimeout(() => {
-        if (this.state.view !== 'call') return;
-        if (this.state.status === 'Copied code') {
-          this.state.status = 'Ready.';
-          this.render();
-        }
-      }, 1000);
-    } catch {
-      // Fallback for older browsers.
-      const ta = document.createElement('textarea');
-      ta.value = code;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      this.state.status = 'Copied code';
-      this.render();
-    }
   }
 }
 

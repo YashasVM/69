@@ -1,17 +1,12 @@
-# 67
+# 69
 
-A free, no-login, high-quality 1:1 video calling app.
+A free, no-login, random 1:1 P2P video chat app.
 
+- Random stranger matching (Omegle-style flow)
+- Skip button to jump to another person
 - P2P media via WebRTC
-- No accounts
-- Join with a 6+ character code
-- Designed to host the frontend on Cloudflare Pages (free tier)
-- Signaling via a Cloudflare Worker (Durable Object) (also free tier)
-
-## 🚀 Live Demo
-
-- **Web App:** https://9e70c36b.67-28b.pages.dev
-- **Signaling Server:** https://67-signal.yashasvm.workers.dev
+- Designed to host the frontend on Cloudflare Pages
+- Signaling + matchmaking via a Cloudflare Worker Durable Object
 
 ## Local dev
 
@@ -21,7 +16,7 @@ A free, no-login, high-quality 1:1 video calling app.
 npm install
 ```
 
-2. Run the signaling worker (WebSocket signaling):
+2. Run the signaling worker (WebSocket matchmaking + signaling):
 
 ```bash
 npm run dev:signal
@@ -33,13 +28,13 @@ npm run dev:signal
 npm run dev
 ```
 
-4. Set `.env`:
+4. Set `.env` (optional):
 
 ```bash
 cp .env.example .env
 ```
 
-Set `VITE_SIGNAL_BASE=ws://127.0.0.1:8787`.
+Set `VITE_SIGNAL_BASE=ws://127.0.0.1:8787` for local signaling.
 
 ## Deploy (Cloudflare)
 
@@ -48,8 +43,6 @@ Set `VITE_SIGNAL_BASE=ws://127.0.0.1:8787`.
 ```bash
 npm run deploy:signal
 ```
-
-After deploying, Wrangler will show a `*.workers.dev` URL.
 
 2. Deploy Pages:
 
@@ -60,10 +53,11 @@ After deploying, Wrangler will show a `*.workers.dev` URL.
 Or CLI:
 
 ```bash
-npm run build\nnpm run deploy:pages
+npm run build
+npm run deploy:pages
 ```
 
 ## Notes
 
-- This ships with STUN-only by default. Some restrictive networks may require TURN (not included).
-- Durable Objects and TURN can have billing implications depending on your Cloudflare plan. This repo is built to run on free-tier friendly primitives, but you should verify current Cloudflare pricing before production use.
+- STUN-only by default. Some restrictive networks may require TURN (not included).
+- Durable Objects and TURN can have billing implications depending on your Cloudflare plan.

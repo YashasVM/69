@@ -272,7 +272,7 @@ button, input { font: inherit; }
 
 .roomPill {
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: auto auto;
   gap: 10px;
   align-items: center;
   padding: 10px 10px;
@@ -399,7 +399,7 @@ button, input { font: inherit; }
 
 .controls {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
   gap: 10px;
 }
 
